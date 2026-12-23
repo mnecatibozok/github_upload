@@ -1,0 +1,1473 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GitHub Dosya Yöneticisi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#14161a; --panel:#1b1e24; --panel-alt:#20242b; --panel-deep:#191c22;
+  --border:#2a2f38; --border-soft:#23262d;
+  --text:#e6e8eb; --text-dim:#8b93a1; --text-faint:#4e5563;
+  --accent:#f0a058; --accent-soft:rgba(240,160,88,0.12); --accent-strong:#ffb874;
+  --blue:#5b9dd9; --blue-soft:rgba(91,157,217,0.12);
+  --danger:#e5534b; --danger-soft:rgba(229,83,75,0.12);
+  --success:#3fb950; --success-soft:rgba(63,185,80,0.12);
+  --purple:#a371f7; --purple-soft:rgba(163,113,247,0.12);
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r:10px; --r-sm:7px; --r-lg:14px;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;margin:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#2e333c;border-radius:6px;}
+::-webkit-scrollbar-thumb:hover{background:#3a3f4a;}
+
+/* ── LAYOUT ── */
+.app{max-width:1400px;margin:0 auto;padding:0 18px 80px;}
+
+/* ── TOPBAR ── */
+.topbar{
+  display:flex;align-items:center;gap:0;
+  background:var(--panel);border-bottom:1px solid var(--border);
+  padding:0 18px;height:54px;position:sticky;top:0;z-index:40;
+  margin:0 -18px 18px;
+}
+.tb-logo{
+  width:32px;height:32px;border-radius:8px;flex-shrink:0;
+  background:linear-gradient(145deg,var(--accent),#c8682a);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px rgba(240,160,88,0.3);
+}
+.tb-logo svg{width:16px;height:16px;}
+.tb-title{font-size:15px;font-weight:700;margin-left:10px;letter-spacing:-.02em;white-space:nowrap;}
+.tb-sep{width:1px;height:24px;background:var(--border);margin:0 16px;flex-shrink:0;}
+.tb-conn{display:flex;align-items:center;gap:8px;flex:1;min-width:0;}
+.tb-dot{width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 0 2.5px var(--success-soft);flex-shrink:0;}
+.tb-dot.off{background:var(--text-faint);box-shadow:none;}
+.tb-who{font-family:var(--mono);font-size:12.5px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tb-who b{color:var(--accent-strong);}
+.tb-end{display:flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0;}
+
+/* ── REPO PICKER DROPDOWN ── */
+.repo-picker-wrap{position:relative;}
+.repo-picker-btn{
+  display:flex;align-items:center;gap:6px;
+  background:var(--panel-alt);border:1px solid var(--border);color:var(--text);
+  padding:6px 10px;border-radius:var(--r-sm);cursor:pointer;font-size:12.5px;font-weight:600;
+  font-family:var(--sans);white-space:nowrap;transition:border-color .15s;
+}
+.repo-picker-btn:hover{border-color:var(--accent);}
+.repo-picker-btn .chevron{font-size:10px;color:var(--text-faint);transition:transform .15s;}
+.repo-picker-btn.open .chevron{transform:rotate(180deg);}
+.repo-dropdown{
+  position:absolute;right:0;top:calc(100% + 6px);
+  width:360px;background:var(--panel);border:1px solid var(--border);
+  border-radius:var(--r-lg);box-shadow:0 12px 32px rgba(0,0,0,.5);
+  z-index:100;display:none;overflow:hidden;
+}
+.repo-dropdown.show{display:block;}
+.repo-dd-head{padding:10px 12px;border-bottom:1px solid var(--border-soft);}
+.repo-dd-search{
+  width:100%;background:var(--panel-alt);border:1px solid var(--border);color:var(--text);
+  padding:7px 10px;border-radius:var(--r-sm);font-size:13px;outline:none;font-family:var(--sans);
+}
+.repo-dd-search:focus{border-color:var(--accent);}
+.repo-dd-list{max-height:300px;overflow-y:auto;}
+.repo-dd-item{
+  display:flex;align-items:center;gap:9px;padding:9px 14px;cursor:pointer;
+  border-bottom:1px solid var(--border-soft);transition:background .1s;
+}
+.repo-dd-item:last-child{border-bottom:none;}
+.repo-dd-item:hover{background:var(--panel-alt);}
+.repo-dd-item.active{background:var(--accent-soft);}
+.repo-dd-item .rname{font-weight:600;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.repo-dd-item .rname small{font-weight:400;color:var(--text-faint);font-size:11px;margin-left:4px;}
+.repo-dd-item .rbadge{font-size:10px;font-weight:600;padding:2px 6px;border-radius:20px;flex-shrink:0;}
+.rbadge.priv{background:var(--purple-soft);color:#c4a1ff;}
+.rbadge.pub{background:var(--panel-alt);color:var(--text-faint);border:1px solid var(--border);}
+.repo-dd-empty{padding:20px;text-align:center;color:var(--text-faint);font-size:13px;}
+.repo-dd-loading{padding:20px;text-align:center;color:var(--text-dim);font-size:13px;}
+
+/* ── CONNECT PANEL ── */
+.connect-wrap{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  padding:20px;margin-bottom:16px;
+}
+.connect-title{font-size:13px;font-weight:700;margin:0 0 14px;display:flex;align-items:center;gap:8px;}
+.conn-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;}
+@media(max-width:700px){.conn-grid{grid-template-columns:1fr 1fr;}}
+.field{display:flex;flex-direction:column;gap:4px;}
+.field label{font-size:11.5px;color:var(--text-dim);font-weight:500;letter-spacing:.01em;}
+.field input, .field select{
+  background:var(--panel-alt);border:1px solid var(--border);color:var(--text);
+  padding:8px 10px;border-radius:var(--r-sm);font-family:var(--mono);font-size:13px;
+  outline:none;transition:border-color .15s;width:100%;
+}
+.field input:focus, .field select:focus{border-color:var(--accent);}
+.conn-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;}
+.source-badge{
+  font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.source-badge.file{background:var(--success-soft);color:#7ee98a;}
+.source-badge.local{background:var(--blue-soft);color:#a7cdf0;}
+
+details.cfg-details{margin-top:10px;}
+details.cfg-details summary{
+  font-size:12px;color:var(--text-faint);cursor:pointer;user-select:none;padding:2px 0;
+  list-style:none;display:flex;align-items:center;gap:5px;
+}
+details.cfg-details summary::before{content:"▸";font-size:10px;}
+details.cfg-details[open] summary::before{content:"▾";}
+.cfg-info{
+  font-size:12px;color:var(--text-faint);line-height:1.65;
+  background:var(--panel-deep);border:1px solid var(--border-soft);border-radius:var(--r-sm);
+  padding:10px 12px;margin-top:6px;
+}
+.cfg-info code{
+  background:#0d0f12;border:1px solid var(--border);border-radius:4px;
+  padding:1px 5px;font-family:var(--mono);font-size:11px;color:var(--accent-strong);
+}
+
+/* ── WORKSPACE TOP BAR ── */
+.ws-settings{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  padding:12px 16px;margin-bottom:14px;
+}
+.ws-settings-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+.ws-settings-row .field{flex:1;min-width:160px;}
+
+/* ── ACTION BAR ── */
+.action-bar{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  padding:10px;margin-bottom:14px;
+}
+.action-btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  padding:10px 8px;border-radius:var(--r);border:1px solid var(--border);
+  background:var(--panel-alt);cursor:pointer;transition:border-color .15s,background .15s,transform .1s;
+  font-family:var(--sans);
+}
+.action-btn:hover:not(:disabled){border-color:var(--accent);background:var(--accent-soft);}
+.action-btn.danger:hover:not(:disabled){border-color:var(--danger);background:var(--danger-soft);}
+.action-btn:active:not(:disabled){transform:scale(.97);}
+.action-btn:disabled{opacity:.35;cursor:not-allowed;}
+.action-btn .aico{font-size:18px;line-height:1;}
+.action-btn .albl{font-size:11.5px;font-weight:600;color:var(--text);text-align:center;}
+.action-btn .adesc{font-size:10.5px;color:var(--text-faint);text-align:center;}
+.action-sync-msg{
+  grid-column:1/-1;font-size:12px;color:var(--text-dim);text-align:center;
+  padding:4px;display:none;
+}
+.action-sync-msg.show{display:block;}
+
+/* ── DUAL PANE ── */
+.dual-pane{display:flex;gap:10px;align-items:stretch;}
+.pane{
+  flex:1;min-width:0;background:var(--panel);border:1px solid var(--border);
+  border-radius:var(--r-lg);display:flex;flex-direction:column;overflow:hidden;
+}
+.pane-head{
+  display:flex;align-items:center;gap:8px;padding:10px 14px;
+  border-bottom:1px solid var(--border);background:var(--panel-alt);flex-shrink:0;
+}
+.pane-head .ptitle{font-weight:600;font-size:13px;flex:1;display:flex;align-items:center;gap:6px;min-width:0;}
+.pane-head .ptitle .pname{font-family:var(--mono);color:var(--accent-strong);font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pane-toolbar{
+  display:flex;align-items:center;gap:6px;padding:7px 10px;
+  border-bottom:1px solid var(--border-soft);flex-wrap:wrap;flex-shrink:0;
+}
+.pane-toolbar input[type=text]{
+  background:var(--panel-deep);border:1px solid var(--border);color:var(--text);
+  padding:5px 9px;border-radius:var(--r-sm);font-size:12.5px;flex:1;min-width:80px;outline:none;
+}
+.pane-toolbar input[type=text]:focus{border-color:var(--accent);}
+.pane-body{flex:1;overflow:auto;min-height:240px;max-height:500px;transition:background .12s,outline .12s;}
+.pane-body.drag-over-pane{background:var(--accent-soft);outline:2px dashed var(--accent);outline-offset:-2px;}
+.pane-foot{
+  border-top:1px solid var(--border-soft);padding:7px 10px;
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0;
+  background:var(--panel-alt);
+}
+.pane-empty{padding:40px 16px;text-align:center;color:var(--text-faint);font-size:13px;line-height:1.7;}
+
+/* ── TREE ROWS ── */
+.node-row{
+  display:flex;align-items:center;gap:6px;padding:5px 10px 5px 0;
+  font-family:var(--mono);font-size:12.5px;border-bottom:1px solid var(--border-soft);cursor:default;
+}
+.node-row:last-child{border-bottom:none;}
+.node-row:hover{background:var(--panel-alt);}
+.node-row[draggable="true"]{cursor:grab;}
+.node-row.deleted .name{text-decoration:line-through;text-decoration-color:var(--danger);opacity:.6;}
+.node-row.is-new{background:var(--success-soft);}
+.node-row.loading-row{color:var(--text-faint);font-style:italic;}
+.guide{display:inline-block;width:16px;flex-shrink:0;}
+.twisty{width:15px;height:15px;flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-faint);user-select:none;}
+.twisty.leaf{visibility:hidden;}
+.chk{width:13px;height:13px;flex-shrink:0;accent-color:var(--accent);cursor:pointer;}
+.icon{width:14px;flex-shrink:0;text-align:center;font-size:12.5px;}
+.name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.badge{font-size:10px;font-weight:600;padding:1px 5px;border-radius:20px;flex-shrink:0;}
+.badge.new{background:var(--success-soft);color:#7ee98a;}
+.badge.upd{background:var(--accent-soft);color:var(--accent-strong);}
+.size{color:var(--text-faint);font-size:11px;flex-shrink:0;min-width:52px;text-align:right;padding-right:4px;}
+
+/* ── STAGING ── */
+.stage-panel{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);
+  margin-top:14px;overflow:hidden;
+}
+.stage-head{
+  display:flex;align-items:center;gap:10px;padding:10px 16px;
+  border-bottom:1px solid var(--border);background:var(--panel-alt);
+}
+.stage-head-title{font-size:13px;font-weight:700;flex:1;}
+.stage-count{background:var(--accent-soft);color:var(--accent-strong);font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;}
+.stage-body{padding:14px 16px;}
+.stage-stats{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px;}
+.stat{font-size:13px;color:var(--text-dim);display:flex;align-items:center;gap:5px;}
+.stat b{font-size:14px;}
+.stat.del b{color:#ff8a82;}
+.stat.add b{color:#7ee98a;}
+.commit-row{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;}
+.commit-row textarea{
+  flex:1;min-width:200px;background:var(--panel-alt);border:1px solid var(--border);color:var(--text);
+  border-radius:var(--r-sm);padding:8px 10px;font-family:var(--sans);font-size:13px;
+  resize:vertical;min-height:48px;outline:none;
+}
+.commit-row textarea:focus{border-color:var(--accent);}
+.commit-actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+#commitStatus{font-size:12px;color:var(--text-dim);margin-top:6px;}
+.progress-bar{height:4px;background:var(--panel-alt);border-radius:4px;overflow:hidden;margin-top:8px;display:none;}
+.progress-bar.show{display:block;}
+.progress-fill{height:100%;width:0%;background:var(--accent);transition:width .2s;}
+.log{font-family:var(--mono);font-size:11.5px;background:#0d0f12;border:1px solid var(--border);border-radius:var(--r-sm);padding:8px 10px;max-height:140px;overflow:auto;margin-top:8px;display:none;}
+.log.show{display:block;}
+.log-line{padding:1.5px 0;color:var(--text-dim);}
+.log-line.ok{color:#7ee98a;}
+.log-line.err{color:#ff8a82;}
+.log-line.info{color:var(--accent-strong);}
+
+/* ── BUTTONS ── */
+button{font-family:var(--sans);font-weight:600;font-size:13px;border:none;border-radius:var(--r-sm);padding:8px 14px;cursor:pointer;transition:filter .15s,transform .1s;white-space:nowrap;}
+button:active{transform:scale(.97);}
+button.primary{background:var(--accent);color:#1a1206;}
+button.primary:hover{filter:brightness(1.08);}
+button.danger{background:var(--danger-soft);color:#ff8a82;border:1px solid rgba(229,83,75,.2);}
+button.danger:hover{filter:brightness(1.15);}
+button.blue{background:var(--blue-soft);color:#a7cdf0;border:1px solid rgba(91,157,217,.2);}
+button.blue:hover{filter:brightness(1.15);}
+button.ghost{background:var(--panel-alt);color:var(--text);border:1px solid var(--border);}
+button.ghost:hover{border-color:#3d434c;}
+button.success{background:var(--success);color:#0b2210;}
+button.success:hover{filter:brightness(1.08);}
+button:disabled{opacity:.38;cursor:not-allowed;}
+button.sm{padding:5px 10px;font-size:12px;}
+
+/* ── MISC ── */
+.hidden{display:none!important;}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--success);border-radius:var(--r);padding:11px 15px;font-size:13px;box-shadow:0 8px 28px rgba(0,0,0,.5);max-width:340px;z-index:200;display:none;animation:toastIn .2s ease;}
+.toast.show{display:block;}
+.toast.error{border-left-color:var(--danger);}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+.overlay{position:fixed;inset:0;background:rgba(12,13,16,.75);display:none;align-items:center;justify-content:center;z-index:50;border:3px dashed var(--accent);pointer-events:none;}
+.overlay.show{display:flex;}
+.overlay-msg{font-size:20px;font-weight:700;color:var(--accent-strong);}
+@media(max-width:680px){.dual-pane{flex-direction:column;}.conn-grid{grid-template-columns:1fr 1fr;}.action-bar{grid-template-columns:1fr 1fr;}}
+
+/* ── YAN PANEL DÜZENİ ── */
+.app{max-width:none;padding-bottom:18px;}
+.topbar{margin:0 0 14px;}
+.app>.topbar{margin:0 -18px 14px;}
+#workspace{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;}
+.side,.main{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;}
+.side{background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;gap:0;}
+.side-scroll{flex:1;min-height:0;overflow:auto;padding:12px;}
+.side h3{font-size:12px;color:var(--text-dim);margin:0 0 6px;}
+.side .action-bar{grid-template-columns:1fr;gap:5px;padding:0;margin:0 0 12px;border:0;}
+.side .action-btn{display:grid;grid-template-columns:26px 1fr;column-gap:6px;row-gap:0;padding:6px 8px;text-align:left;}
+.side .action-btn .aico{grid-row:1/3;align-self:center;}
+.side .action-btn .albl,.side .action-btn .adesc{text-align:left;}
+.side .action-sync-msg{grid-column:1/-1;}
+.sel-btns{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px;}
+.side-set summary{cursor:pointer;font-size:12px;color:var(--text-dim);}
+.side .ws-settings{padding:8px 0 0;margin:0;border:0;background:none;}
+.side .ws-settings-row{flex-direction:column;align-items:stretch;}
+.side .ws-settings-row .field{flex:none!important;}
+.side-commit{border-top:2px solid var(--accent);background:var(--panel-alt);padding:10px 12px;display:flex;flex-direction:column;gap:8px;}
+.side-row{display:flex;align-items:center;gap:6px;font-size:13px;}
+.side-row button{margin-left:auto;}
+.side-commit .stage-stats{margin:0;gap:4px;flex-direction:column;align-items:flex-start;}
+.side-commit textarea{width:100%;height:56px;resize:vertical;background:var(--panel-deep);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);padding:8px;font:13px var(--sans);}
+.side-commit #commitBtn{padding:11px;font-size:14px;}
+.main .dual-pane{flex:1;min-height:0;}
+.main .pane-body{max-height:none;min-height:0;}
+.flow{background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);padding:8px 12px;height:200px;flex-shrink:0;display:flex;flex-direction:column;}
+.flow-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;}
+.flow .log{flex:1;min-height:0;max-height:none;}
+.flow:not(:has(.log.show))::after{content:"Commit gönderdiğinizde adımlar burada görünür.";color:var(--text-faint);font-size:12.5px;margin-top:10px;}
+@media(min-width:900px){
+  body{display:flex;flex-direction:column;overflow:hidden;}
+  body>.topbar{flex-shrink:0;}
+  .app{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;overflow:auto;}
+  .app>#connectPanel{flex-shrink:0;}
+  #workspace{flex:1;min-height:520px;}
+}
+@media(max-width:899px){
+  #workspace{grid-template-columns:1fr;}
+  .main .pane-body{min-height:240px;max-height:400px;}
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar" id="topbar">
+  <div class="tb-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#1a1206" stroke-width="2.2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
+  </div>
+  <span class="tb-title">GitHub Dosya Yöneticisi</span>
+  <div class="tb-sep"></div>
+
+  <!-- bağlı değilken -->
+  <div class="tb-conn" id="tbDisconn">
+    <span class="tb-dot off"></span>
+    <span class="tb-who">Bağlantı kurulmadı</span>
+  </div>
+
+  <!-- bağlıyken -->
+  <div class="tb-conn hidden" id="tbConn">
+    <span class="tb-dot"></span>
+    <span class="tb-who">Bağlı: <b id="tbWho"></b></span>
+  </div>
+
+  <div class="tb-end">
+    <!-- repo seçici (sadece bağlıyken) -->
+    <div class="repo-picker-wrap hidden" id="repoPickerWrap">
+      <button class="repo-picker-btn" id="repoPickerBtn">
+        <span id="repoPickerLabel">Repo seç</span>
+        <span class="chevron">▼</span>
+      </button>
+      <div class="repo-dropdown" id="repoDropdown">
+        <div class="repo-dd-head">
+          <input type="text" class="repo-dd-search" id="repoDdSearch" placeholder="Repo ara…">
+        </div>
+        <div class="repo-dd-list" id="repoDdList">
+          <div class="repo-dd-loading">Yükleniyor…</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="ghost sm hidden" id="tbDisconnBtn">Bağlantıyı değiştir</button>
+    <button class="ghost sm" id="tbShowConnBtn">⚙ Bağlan</button>
+  </div>
+</div>
+
+<div class="app">
+
+  <!-- CONNECT PANEL -->
+  <div class="connect-wrap" id="connectPanel">
+    <div class="connect-title">
+      🔑 Bağlantı
+      <span id="configSourceBadge" class="source-badge hidden"></span>
+    </div>
+    <div class="conn-grid">
+      <div class="field">
+        <label>Personal Access Token</label>
+        <input type="password" id="tokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Repo sahibi (owner)</label>
+        <input type="text" id="ownerInput" placeholder="örn: mnbozok">
+      </div>
+      <div class="field">
+        <label>Repo adı</label>
+        <input type="text" id="repoInput" placeholder="örn: zil-sistemi">
+      </div>
+      <div class="field">
+        <label>Branch</label>
+        <input type="text" id="branchInput" placeholder="main">
+      </div>
+    </div>
+    <div class="conn-actions">
+      <button class="primary" id="connectBtn">Bağlan</button>
+      <button class="blue sm" id="loadConfigBtn">📂 Config dosyası yükle</button>
+      <button class="success sm" id="saveConfigBtn">💾 Config dosyası oluştur</button>
+      <button class="ghost sm" id="forgetBtn">🗑 localStorage temizle</button>
+    </div>
+    <input type="file" id="configFileInput" accept=".json,application/json" class="hidden">
+    <details class="cfg-details">
+      <summary>Config dosyası ve güvenlik hakkında</summary>
+      <div class="cfg-info">
+        <b>Kullanım:</b> "Config dosyası oluştur" ile <code>ghfm-config.json</code> indir. Başka bilgisayarda HTML'i açıp <b>"📂 Config dosyası yükle"</b> butonuyla seç — alanlar otomatik dolar.<br>
+        <b>Not:</b> HTML dosya olarak açıldığında (<code>file://</code>) tarayıcı güvenliği gereği config otomatik okunamaz; bu yüzden manuel seçim gerekir. localStorage ise aynı tarayıcıda otomatik yüklenir.<br>
+        <b>Güvenlik:</b> Token sadece <code>api.github.com</code>'a gönderilir. Config dosyasını gizli tut.
+      </div>
+    </details>
+  </div>
+
+  <!-- WORKSPACE -->
+  <div id="workspace" class="hidden">
+    <aside class="side">
+      <div class="side-scroll">
+        <h3>Hızlı işlemler</h3>
+        <div class="action-bar" id="actionBar">
+      <button class="action-btn" id="syncNewBtn" disabled>
+        <span class="aico">🔄</span>
+        <span class="albl">Sadece yenileri yükle</span>
+        <span class="adesc">Boyutu farklı / yeni dosyalar</span>
+      </button>
+      <button class="action-btn" id="uploadSelBtn" disabled>
+        <span class="aico">☑️</span>
+        <span class="albl">Seçilileri yükle <span id="uploadSelCount"></span></span>
+        <span class="adesc">Sol panelde işaretlenenler</span>
+      </button>
+      <button class="action-btn" id="uploadAllBtn" disabled>
+        <span class="aico">⬆</span>
+        <span class="albl">Tümünü yükle</span>
+        <span class="adesc">Yereldeki tüm dosyalar</span>
+      </button>
+      <button class="action-btn danger" id="deleteAllRepoBtn" disabled>
+        <span class="aico">🗑</span>
+        <span class="albl">Repodaki her şeyi sil</span>
+        <span class="adesc">Tüm dosyaları işaretle</span>
+      </button>
+      <div class="action-sync-msg" id="syncResultMsg"></div>
+    </div>
+        <h3>Seçili dosyalar</h3>
+        <div class="sel-btns"><button class="ghost sm" id="localUploadSelBtn" disabled>→ Ekle (0)</button><button class="ghost sm" id="osPickBtn">📂 Dosya seç</button><button class="blue sm" id="downloadSelBtn" disabled>↓ İndir (0)</button><button class="danger sm" id="deleteSelBtn" disabled>🗑 Sil (0)</button></div>
+        <details class="side-set"><summary>Ayarlar (klasör, desen, branch)</summary><div class="ws-settings">
+      <div class="ws-settings-row">
+        <div class="field">
+          <label>Yükleme hedef klasörü (boş = repo kökü)</label>
+          <input type="text" id="targetFolder" placeholder="örn: src/components">
+        </div>
+        <div class="field" style="flex:2;">
+          <label>Yok sayılacak desenler</label>
+          <input type="text" id="ignorePatterns" value="node_modules, .git, .DS_Store, __pycache__, *.pyc, .vscode">
+        </div>
+        <div class="field" style="flex:0 0 auto;min-width:0;">
+          <label>Branch</label>
+          <select id="branchSelect" style="font-family:var(--mono);font-size:12.5px;background:var(--panel-alt);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:var(--r-sm);outline:none;cursor:pointer;">
+          </select>
+        </div>
+      </div>
+    </div></details>
+      </div>
+      <div class="side-commit">
+        <div class="side-row"><b>Bekleyen değişiklikler</b><span class="stage-count" id="stageCount">0</span><button class="ghost sm" id="clearStageBtn">Temizle</button></div>
+        <div class="stage-stats">
+          <div class="stat del">🗑 Silinecek: <b id="delCount">0</b></div>
+          <div class="stat add">⬆ Eklenecek / güncellenecek: <b id="addCount">0</b></div>
+        </div>
+        <textarea id="commitMsg" placeholder="Commit mesajı…"></textarea>
+        <button class="success" id="commitBtn" disabled>🚀 Commit &amp; Push</button>
+      </div>
+    </aside>
+    <main class="main">
+
+    <!-- Ayarlar -->
+    
+
+    <!-- Akıllı işlemler -->
+    
+
+    <!-- Dual pane -->
+    <div class="dual-pane">
+
+      <!-- LOCAL PANE -->
+      <div class="pane">
+        <div class="pane-head">
+          <div class="ptitle">💻 Bilgisayarım <span class="pname" id="localRootName"></span></div>
+          <button class="ghost sm" id="pickFolderBtn">📁 Klasör seç</button>
+        </div>
+        <div class="pane-toolbar">
+          <input type="text" id="localSearch" placeholder="Ara…">
+          
+        </div>
+        <div class="pane-body" id="localTreeWrap">
+          <div class="pane-empty" id="localEmptyMsg">
+            Henüz klasör seçilmedi<br>
+            <button class="primary sm" id="pickFolderBtn2" style="margin-top:10px;">📁 Klasör seç</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPO PANE -->
+      <div class="pane">
+        <div class="pane-head">
+          <div class="ptitle">🐙 Repo <span class="pname" id="repoPaneName"></span></div>
+          <button class="ghost sm" id="refreshBtn">↻</button>
+        </div>
+        <div class="pane-toolbar">
+          <input type="text" id="repoSearch" placeholder="Ara…">
+          <button class="ghost sm" id="selectAllBtn">Tümü</button>
+          <button class="ghost sm" id="clearSelBtn">Temizle</button>
+        </div>
+        <div class="pane-body" id="repoTreeWrap">
+          <div class="pane-empty">Depo yükleniyor…</div>
+        </div>
+      </div>
+
+    </div>
+
+    <section class="flow">
+      <div class="flow-head"><b>İşlem akışı</b><button class="ghost sm" id="copyLogBtn" type="button">📋 Çıktıyı Kopyala</button></div>
+      <div id="commitStatus"></div>
+      <div class="progress-bar" id="progressBar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="log" id="log"></div>
+    </section>
+    </main>
+    <input type="file" id="fileInput" multiple class="hidden">
+
+    
+    
+
+  </div>
+</div>
+
+<div class="overlay" id="dragOverlay"><div class="overlay-msg">📂 Bırak — yüklenecek</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const FS_SUPPORTED = "showDirectoryPicker" in window;
+
+/* ── STATE ── */
+const state = {
+  token:"", owner:"", repo:"", branch:"main",
+  baseCommitSha:null,
+  entries:[], selectedDelete:new Set(), uploads:new Map(),
+  busy:false,
+  allRepos:[], branchList:[],
+  local:{ rootHandle:null, tree:null, nodeByPath:new Map(), selected:new Set() }
+};
+let activeDrag = null;
+
+/* ── UTIL ── */
+function toast(msg, isError){
+  const t=$("toast"); t.textContent=msg;
+  t.className="toast show"+(isError?" error":"");
+  clearTimeout(toast._t);
+  toast._t=setTimeout(()=>{t.className="toast";},4200);
+}
+function fmtSize(n){
+  if(n==null)return"";
+  if(n<1024)return n+" B";
+  if(n<1048576)return(n/1024).toFixed(1)+" KB";
+  return(n/1048576).toFixed(1)+" MB";
+}
+function joinPath(...p){return p.filter(Boolean).join("/").replace(/\/+/g,"/").replace(/^\/|\/$/g,"");}
+function getIgnore(){return $("ignorePatterns").value.split(",").map(s=>s.trim()).filter(Boolean);}
+function matchIgnored(name,pats){return pats.some(p=>{if(!p)return false;if(p.startsWith("*."))return name.endsWith(p.slice(1));return name===p;});}
+function ab2b64(buf){
+  const b=new Uint8Array(buf);let s="";const c=0x8000;
+  for(let i=0;i<b.length;i+=c)s+=String.fromCharCode.apply(null,b.subarray(i,i+c));
+  return btoa(s);
+}
+function b642ab(b64){
+  const bin=atob(b64),b=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
+  return b.buffer;
+}
+function logLine(msg,cls){
+  const l=$("log");l.className="log show";
+  const d=document.createElement("div");d.className="log-line"+(cls?" "+cls:"");
+  d.textContent=msg;l.appendChild(d);l.scrollTop=l.scrollHeight;
+}
+function clearLog(){const l=$("log");l.innerHTML="";l.className="log";}
+$("copyLogBtn").addEventListener("click",async()=>{
+  const lines=[...$("log").querySelectorAll(".log-line")].map(d=>d.textContent);
+  const text=lines.join("\n");
+  if(!text){toast("Kopyalanacak log yok.",true);return;}
+  try{
+    await navigator.clipboard.writeText(text);
+    toast("Log panoya kopyalandı ✅");
+  }catch(e){
+    // Clipboard API bazı ortamlarda (http, izin yok vb.) çalışmayabilir — yedek yöntem
+    const ta=document.createElement("textarea");
+    ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");toast("Log panoya kopyalandı ✅");}
+    catch(e2){toast("Kopyalama başarısız, elle seçip kopyalayabilirsin.",true);}
+    document.body.removeChild(ta);
+  }
+});
+function iconFor(n){
+  const e=n.split(".").pop().toLowerCase();
+  const m={html:"🌐",htm:"🌐",js:"📜",ts:"📜",jsx:"📜",tsx:"📜",css:"🎨",scss:"🎨",
+    json:"🧾",md:"📝",py:"🐍",png:"🖼️",jpg:"🖼️",jpeg:"🖼️",gif:"🖼️",svg:"🖼️",ico:"🖼️",
+    pdf:"📕",zip:"🗜️",mp3:"🎵",wav:"🎵",yml:"⚙️",yaml:"⚙️",ino:"🔌",txt:"📄",bat:"⚙️",sh:"⚙️"};
+  return m[e]||"📄";
+}
+async function pooledMap(items,con,fn){
+  const res=new Array(items.length);let idx=0;
+  async function w(){while(idx<items.length){const my=idx++;res[my]=await fn(items[my],my);}}
+  await Promise.all(Array.from({length:Math.min(con,items.length)},w));
+  return res;
+}
+async function gh(path,opts={}){
+  const res=await fetch("https://api.github.com"+path,{
+    ...opts,
+    headers:{
+      // Not: "Bearer" şeması bazı GitHub Git Data uçlarında (özellikle git/trees)
+      // classic personal access token'larla tutarsız çalışabiliyor — "token" şeması
+      // classic PAT'ler için resmi/kanonik format ve tüm uçlarda güvenilir çalışıyor.
+      "Authorization":"token "+state.token,
+      "Accept":"application/vnd.github+json",
+      "X-GitHub-Api-Version":"2022-11-28",
+      ...(opts.body?{"Content-Type":"application/json"}:{}),
+      ...(opts.headers||{})
+    }
+  });
+  if(!res.ok){
+    let d="";try{const j=await res.json();d=JSON.stringify(j);}catch(e){}
+    throw new Error(`${res.status} ${res.statusText} [${opts.method||"GET"} ${path}] — ${d}`);
+  }
+  if(res.status===204)return null;
+  return res.json();
+}
+
+// GitHub'ın dağıtık depolamasında, az önce oluşturulan bir git nesnesi
+// (blob/commit) bazı uçlarda anında "görünür" olmayabiliyor — bu durumda
+// o nesneye referans veren sonraki istek (örn. tree oluşturma) kısa süreliğine
+// 404 dönebiliyor. Bu sarmalayıcı, sadece 404 aldığında kısa bir bekleme ile
+// birkaç kez tekrar dener; başka hata tiplerinde (422, 401, vb.) hemen fırlatır.
+async function ghRetry(path,opts={},retries=4,delayMs=1200){
+  let lastErr;
+  for(let i=0;i<retries;i++){
+    try{
+      return await gh(path,opts);
+    }catch(e){
+      lastErr=e;
+      if(/^404\b/.test(e.message)&&i<retries-1){
+        logLine(`⚠ Geçici senkronizasyon gecikmesi olabilir (404) — ${Math.round(delayMs/100)/10}sn bekleyip tekrar deneniyor… (${i+1}/${retries-1})`,"info");
+        await new Promise(r=>setTimeout(r,delayMs));
+        delayMs=Math.round(delayMs*1.6);
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastErr;
+}
+
+
+/* ── CONFIG / CREDS ── */
+function showConfigBadge(src){
+  const b=$("configSourceBadge");
+  b.classList.remove("hidden","file","local");
+  if(src==="file"){b.className="source-badge file";b.textContent="📄 ghfm-config.json";}
+  else if(src==="local"){b.className="source-badge local";b.textContent="💾 localStorage";}
+}
+function applyConfig(c, src){
+  $("tokenInput").value=c.token||"";
+  $("ownerInput").value=c.owner||"";
+  $("repoInput").value=c.repo||"";
+  $("branchInput").value=c.branch||"";
+  showConfigBadge(src);
+}
+async function loadSaved(){
+  // 1. localStorage
+  try{
+    const s=JSON.parse(localStorage.getItem("ghfm_creds")||"null");
+    if(s&&(s.token||s.owner)){ applyConfig(s,"local"); return; }
+  }catch(e){}
+  // 2. fetch dene (HTTP ile açıldıysa çalışır, file:// da olabilir bazı tarayıcılarda)
+  try{
+    const r=await fetch("./ghfm-config.json?_="+Date.now());
+    if(r.ok){ const c=await r.json(); if(c.token||c.owner){ applyConfig(c,"file"); return; } }
+  }catch(e){}
+}
+// FileReader tabanlı config yükleme (file:// protokolünde de çalışır)
+$("loadConfigBtn").addEventListener("click",()=>$("configFileInput").click());
+$("configFileInput").addEventListener("change",(e)=>{
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=(ev)=>{
+    try{
+      const c=JSON.parse(ev.target.result);
+      if(!c.token&&!c.owner){toast("Geçerli bir config dosyası değil.",true);return;}
+      applyConfig(c,"file");
+      toast("Config dosyası yüklendi — Bağlan'a basabilirsin.");
+    }catch(err){toast("JSON okunamadı: "+err.message,true);}
+  };
+  reader.readAsText(file);
+  e.target.value="";
+});
+function saveCreds(){
+  localStorage.setItem("ghfm_creds",JSON.stringify({token:state.token,owner:state.owner,repo:state.repo,branch:state.branch}));
+}
+$("saveConfigBtn").addEventListener("click",()=>{
+  const t=$("tokenInput").value.trim(),o=$("ownerInput").value.trim(),r=$("repoInput").value.trim(),b=$("branchInput").value.trim()||"main";
+  if(!t||!o||!r){toast("Token, owner ve repo adını doldur.",true);return;}
+  const blob=new Blob([JSON.stringify({token:t,owner:o,repo:r,branch:b},null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ghfm-config.json";a.click();
+  URL.revokeObjectURL(a.href);
+  toast("ghfm-config.json indirildi.");
+});
+$("forgetBtn").addEventListener("click",()=>{
+  localStorage.removeItem("ghfm_creds");
+  ["tokenInput","ownerInput","repoInput","branchInput"].forEach(id=>$(id).value="");
+  $("configSourceBadge").classList.add("hidden");
+  toast("localStorage temizlendi.");
+});
+
+/* ── TOPBAR / CONNECT PANEL TOGGLE ── */
+$("tbShowConnBtn").addEventListener("click",()=>{
+  $("connectPanel").classList.toggle("hidden");
+});
+$("tbDisconnBtn").addEventListener("click",()=>{
+  $("workspace").classList.add("hidden");
+  $("tbConn").classList.add("hidden");
+  $("tbDisconn").classList.remove("hidden");
+  $("tbDisconnBtn").classList.add("hidden");
+  $("tbShowConnBtn").classList.remove("hidden");
+  $("repoPickerWrap").classList.add("hidden");
+  $("tbShowConnBtn").textContent="⚙ Bağlan";
+  $("connectPanel").classList.remove("hidden");
+});
+$("connectBtn").addEventListener("click",connect);
+
+/* ── CONNECT ── */
+async function connect(){
+  const token=$("tokenInput").value.trim(),owner=$("ownerInput").value.trim(),repo=$("repoInput").value.trim();
+  let branch=$("branchInput").value.trim();
+  if(!token||!owner||!repo){toast("Token, repo sahibi ve repo adı gerekli.",true);return;}
+  state.token=token;state.owner=owner;state.repo=repo;
+  $("connectBtn").disabled=true;$("connectBtn").textContent="Bağlanıyor…";
+  try{
+    const info=await gh(`/repos/${owner}/${repo}`);
+    if(!branch)branch=info.default_branch;
+    state.branch=branch;$("branchInput").value=branch;
+    saveCreds();
+    // topbar güncelle
+    $("tbWho").textContent=`${owner}/${repo} · ${branch}`;
+    $("tbDisconn").classList.add("hidden");
+    $("tbConn").classList.remove("hidden");
+    $("tbDisconnBtn").classList.remove("hidden");
+    $("tbShowConnBtn").textContent="⚙ Ayarlar";
+    $("repoPickerWrap").classList.remove("hidden");
+    $("repoPickerLabel").textContent=`${owner}/${repo}`;
+    $("repoPaneName").textContent=`${owner}/${repo}`;
+    $("connectPanel").classList.add("hidden");
+    $("workspace").classList.remove("hidden");
+    if(!FS_SUPPORTED){
+      $("localEmptyMsg").innerHTML="Bu tarayıcı yerel klasör gezginini desteklemiyor.<br>Chrome veya Edge kullan.";
+      $("pickFolderBtn").disabled=true;$("pickFolderBtn2").disabled=true;
+    }
+    // branch listesini çek
+    await fetchBranches();
+    await loadRepoTree();
+    // arka planda repoları yükle
+    loadUserRepos();
+  }catch(e){
+    toast("Bağlantı hatası: "+e.message,true);
+  }finally{
+    $("connectBtn").disabled=false;$("connectBtn").textContent="Bağlan";
+  }
+}
+
+/* ── BRANCH SELECT ── */
+async function fetchBranches(){
+  try{
+    const data=await gh(`/repos/${state.owner}/${state.repo}/branches?per_page=100`);
+    state.branchList=data.map(b=>b.name);
+    const sel=$("branchSelect");sel.innerHTML="";
+    state.branchList.forEach(name=>{
+      const o=document.createElement("option");o.value=name;o.textContent=name;
+      if(name===state.branch)o.selected=true;
+      sel.appendChild(o);
+    });
+  }catch(e){
+    const sel=$("branchSelect");sel.innerHTML=`<option value="${state.branch}">${state.branch}</option>`;
+  }
+}
+$("branchSelect").addEventListener("change",async function(){
+  state.branch=this.value;
+  $("tbWho").textContent=`${state.owner}/${state.repo} · ${state.branch}`;
+  saveCreds();
+  await loadRepoTree();
+});
+
+/* ── REPO PICKER ── */
+$("repoPickerBtn").addEventListener("click",(e)=>{
+  e.stopPropagation();
+  const dd=$("repoDropdown"),btn=$("repoPickerBtn");
+  const open=dd.classList.toggle("show");
+  btn.classList.toggle("open",open);
+  if(open){$("repoDdSearch").focus();}
+});
+document.addEventListener("click",(e)=>{
+  if(!$("repoPickerWrap").contains(e.target)){
+    $("repoDropdown").classList.remove("show");
+    $("repoPickerBtn").classList.remove("open");
+  }
+});
+$("repoDdSearch").addEventListener("input",()=>renderRepoDdList($("repoDdSearch").value.trim().toLowerCase()));
+
+async function loadUserRepos(){
+  try{
+    let page=1,all=[];
+    while(true){
+      const data=await gh(`/user/repos?per_page=100&sort=updated&page=${page}`);
+      if(!data||!data.length)break;
+      all=all.concat(data);
+      if(data.length<100)break;
+      page++;
+    }
+    state.allRepos=all;
+    renderRepoDdList("");
+  }catch(e){
+    $("repoDdList").innerHTML=`<div class="repo-dd-empty">Repo listesi yüklenemedi</div>`;
+  }
+}
+
+function renderRepoDdList(filter){
+  const list=$("repoDdList");
+  const repos=state.allRepos.filter(r=>!filter||r.full_name.toLowerCase().includes(filter));
+  if(!repos.length){list.innerHTML=`<div class="repo-dd-empty">${state.allRepos.length?'Bulunamadı':'Yükleniyor…'}</div>`;return;}
+  list.innerHTML="";
+  repos.forEach(r=>{
+    const div=document.createElement("div");div.className="repo-dd-item"+(r.name===state.repo&&r.owner.login===state.owner?" active":"");
+    div.innerHTML=`<span class="rname">${r.name} <small>${r.owner.login}</small></span><span class="rbadge ${r.private?'priv':'pub'}">${r.private?'Private':'Public'}</span>`;
+    div.addEventListener("click",async()=>{
+      $("repoDropdown").classList.remove("show");$("repoPickerBtn").classList.remove("open");
+      await switchRepo(r.owner.login,r.name);
+    });
+    list.appendChild(div);
+  });
+}
+
+async function switchRepo(owner,repo){
+  state.owner=owner;state.repo=repo;state.selectedDelete.clear();state.uploads.clear();
+  $("commitMsg").value="";clearLog();
+  $("repoPaneName").textContent=`${owner}/${repo}`;
+  $("repoPickerLabel").textContent=`${owner}/${repo}`;
+  $("ownerInput").value=owner;$("repoInput").value=repo;
+  // default branch
+  try{
+    const info=await gh(`/repos/${owner}/${repo}`);
+    state.branch=info.default_branch;
+  }catch(e){}
+  $("branchInput").value=state.branch;
+  $("tbWho").textContent=`${owner}/${repo} · ${state.branch}`;
+  saveCreds();
+  await fetchBranches();
+  await loadRepoTree();
+  toast(`Repo değiştirildi: ${owner}/${repo}`);
+}
+
+/* ── REPO TREE ── */
+async function loadRepoTree(){
+  $("repoTreeWrap").innerHTML=`<div class="pane-empty">Depo yükleniyor…</div>`;
+  try{
+    const ref=await gh(`/repos/${state.owner}/${state.repo}/git/ref/heads/${encodeURIComponent(state.branch)}`);
+    state.baseCommitSha=ref.object.sha;
+    const commit=await gh(`/repos/${state.owner}/${state.repo}/git/commits/${state.baseCommitSha}`);
+    const tree=await gh(`/repos/${state.owner}/${state.repo}/git/trees/${commit.tree.sha}?recursive=1`);
+    if(tree.truncated)toast("Uyarı: depo çok büyük, liste kısaltılmış.",true);
+    state.entries=tree.tree.filter(e=>e.type==="blob"||e.type==="commit");
+    state.selectedDelete.clear();
+    renderRepoTree();
+  }catch(e){
+    if(/404|409/.test(e.message)){
+      state.entries=[];
+      state.baseCommitSha=null;
+      $("repoTreeWrap").innerHTML=`<div class="pane-empty">Bu repo henüz boş — hiç commit yok.<br>Dosya seçip ilk commit'i yaptığında burada görünecek.</div>`;
+    }else{
+      $("repoTreeWrap").innerHTML=`<div class="pane-empty">Yüklenemedi: ${e.message}</div>`;
+    }
+  }
+}
+$("refreshBtn").addEventListener("click",loadRepoTree);
+
+function buildRepoNestedTree(){
+  const root={name:"",children:new Map(),isDir:true};
+  function insert(path,meta){
+    const parts=path.split("/");let node=root;
+    for(let i=0;i<parts.length;i++){
+      const isLast=i===parts.length-1,part=parts[i];
+      if(!node.children.has(part))node.children.set(part,{name:part,children:new Map(),isDir:!isLast,path:parts.slice(0,i+1).join("/")});
+      node=node.children.get(part);
+      if(isLast){node.isDir=false;node.meta=meta;node.path=path;}
+    }
+  }
+  state.entries.forEach(e=>insert(e.path,{size:e.size,sha:e.sha}));
+  state.uploads.forEach((val,path)=>{
+    const existed=state.entries.some(e=>e.path===path);
+    insert(path,{isUpload:true,size:val.size,isNew:!existed});
+  });
+  return root;
+}
+function collectDescPaths(node,out){if(!node.isDir){out.push(node.path);return;}for(const c of node.children.values())collectDescPaths(c,out);}
+function nodeMatchesFilter(node,f){
+  if(!f)return true;
+  if(node.name.toLowerCase().includes(f))return true;
+  if(node.isDir)for(const c of node.children.values())if(nodeMatchesFilter(c,f))return true;
+  return false;
+}
+const _repoCollapsed=new Map(); // path → boolean, render'lar arası kalıcı
+function renderRepoTree(){
+  const root=buildRepoNestedTree(),wrap=$("repoTreeWrap");wrap.innerHTML="";
+  if(root.children.size===0){wrap.innerHTML=`<div class="pane-empty">Depo boş.</div>`;updateRepoToolbar();return;}
+  const f=$("repoSearch").value.trim().toLowerCase();
+  const frag=document.createDocumentFragment();
+  renderRepoNode(root,frag,0,f);
+  wrap.appendChild(frag);updateRepoToolbar();
+}
+// Event delegation — repo klasör aç/kapat
+$("repoTreeWrap").addEventListener("click",(e)=>{
+  if(e.target.classList.contains("chk"))return;
+  const row=e.target.closest(".node-row[data-isdir='1']");
+  if(!row)return;
+  const p=row.dataset.path;
+  _repoCollapsed.set(p,!(_repoCollapsed.get(p)||false));
+  renderRepoTree();
+});
+function renderRepoNode(node,parent,depth,f){
+  const entries=[...node.children.values()].sort((a,b)=>a.isDir!==b.isDir?(a.isDir?-1:1):a.name.localeCompare(b.name));
+  for(const child of entries){
+    if(!nodeMatchesFilter(child,f))continue;
+    const collapsed=_repoCollapsed.get(child.path)||false;
+    const row=document.createElement("div");row.className="node-row";
+    row.dataset.path=child.path;
+    const isDeleted=!child.isDir&&state.selectedDelete.has(child.path);
+    const isNew=!child.isDir&&child.meta&&child.meta.isNew;
+    const isUpd=!child.isDir&&child.meta&&child.meta.isUpload&&!child.meta.isNew;
+    if(isDeleted)row.classList.add("deleted");
+    if(isNew)row.classList.add("is-new");
+    if(child.isDir){row.dataset.isdir="1";row.style.cursor="pointer";}
+    for(let i=0;i<depth;i++){const g=document.createElement("span");g.className="guide";row.appendChild(g);}
+    const tw=document.createElement("span");
+    tw.className="twisty"+(child.isDir?"":" leaf");
+    tw.textContent=child.isDir?(collapsed?"▸":"▾"):"";
+    row.appendChild(tw);
+    const chk=document.createElement("input");chk.type="checkbox";chk.className="chk";
+    const paths=[];collectDescPaths(child,paths);
+    const rp=paths.filter(p=>state.entries.some(e=>e.path===p));
+    chk.checked=rp.length>0&&rp.every(p=>state.selectedDelete.has(p));
+    chk.indeterminate=!chk.checked&&rp.some(p=>state.selectedDelete.has(p));
+    if(rp.length===0){chk.disabled=true;chk.style.visibility="hidden";}
+    chk.addEventListener("change",(e)=>{
+      e.stopPropagation();
+      if(chk.checked)rp.forEach(p=>state.selectedDelete.add(p));
+      else rp.forEach(p=>state.selectedDelete.delete(p));
+      renderRepoTree();
+    });
+    row.appendChild(chk);
+    const ico=document.createElement("span");ico.className="icon";ico.textContent=child.isDir?"📁":iconFor(child.name);row.appendChild(ico);
+    const nm=document.createElement("span");nm.className="name";nm.textContent=child.name;row.appendChild(nm);
+    if(isNew){const b=document.createElement("span");b.className="badge new";b.textContent="YENİ";row.appendChild(b);}
+    else if(isUpd){const b=document.createElement("span");b.className="badge upd";b.textContent="GÜNCELLE";row.appendChild(b);}
+    if(!child.isDir){const sz=document.createElement("span");sz.className="size";sz.textContent=fmtSize(child.meta?child.meta.size:null);row.appendChild(sz);}
+    const hasReal=rp.length>0;
+    if(hasReal){
+      row.draggable=true;
+      row.addEventListener("dragstart",(e)=>{
+        const p=!child.isDir&&state.selectedDelete.has(child.path)&&state.selectedDelete.size>1?[...state.selectedDelete]:[child.path];
+        activeDrag={source:"repo",paths:p};
+        e.dataTransfer.setData("text/x-ghfm-drag","repo");
+        e.dataTransfer.effectAllowed="copy";
+        e.stopPropagation();
+      });
+      row.addEventListener("dragend",()=>{activeDrag=null;});
+    }
+    parent.appendChild(row);
+    if(child.isDir&&!collapsed)renderRepoNode(child,parent,depth+1,f);
+  }
+}
+$("repoSearch").addEventListener("input",renderRepoTree);
+$("selectAllBtn").addEventListener("click",()=>{state.entries.forEach(e=>state.selectedDelete.add(e.path));renderRepoTree();});
+$("clearSelBtn").addEventListener("click",()=>{state.selectedDelete.clear();renderRepoTree();});
+$("deleteSelBtn").addEventListener("click",()=>{$("commitBtn").focus({preventScroll:true});updateStageSummary();toast(`${state.selectedDelete.size} dosya silmeye işaretlendi.`);});
+$("downloadSelBtn").addEventListener("click",()=>downloadRepoPaths([...state.selectedDelete]));
+function updateRepoToolbar(){
+  const n=state.selectedDelete.size;
+  $("deleteSelBtn").textContent=`🗑 Sil (${n})`;$("deleteSelBtn").disabled=n===0;
+  $("downloadSelBtn").textContent=`↓ İndir (${n})`;$("downloadSelBtn").disabled=n===0||!state.local.rootHandle;
+  const hL=!!state.local.rootHandle,hR=state.entries.length>0;
+  $("syncNewBtn").disabled=!hL||!hR;$("uploadAllBtn").disabled=!hL;$("deleteAllRepoBtn").disabled=!hR;
+  const nSel=state.local.selected.size;
+  $("uploadSelBtn").disabled=nSel===0||!hL;
+  $("uploadSelCount").textContent=nSel>0?`(${nSel})`:"";
+  updateStageSummary();
+}
+
+/* ── LOCAL TREE ── */
+$("pickFolderBtn").addEventListener("click",pickLocalFolder);
+$("pickFolderBtn2").addEventListener("click",pickLocalFolder);
+async function pickLocalFolder(){
+  if(!FS_SUPPORTED){toast("Chrome veya Edge gerekli.",true);return;}
+  try{
+    const h=await window.showDirectoryPicker({mode:"readwrite"});
+    state.local.rootHandle=h;
+    state.local.nodeByPath.clear();
+    state.local.selected.clear();
+    $("localRootName").textContent="⏳ "+h.name+" taranıyor…";
+    $("pickFolderBtn").disabled=true;
+    $("pickFolderBtn2").disabled=true;
+    const ign=getIgnore();
+    state.local.tree=await buildLocalNodeFull(h,"",ign);
+    $("localRootName").textContent=h.name;
+    $("localEmptyMsg").classList.add("hidden");
+    renderLocalTree();
+    updateRepoToolbar();
+  }catch(e){
+    if(e.name!=="AbortError")toast("Klasör seçilemedi: "+e.message,true);
+  }finally{
+    $("pickFolderBtn").disabled=false;
+    $("pickFolderBtn2").disabled=false;
+  }
+}
+
+async function buildLocalNodeFull(handle, path, ign){
+  const node={
+    name:handle.name, path, isDir:true, handle,
+    children:new Map(), loaded:true,
+    _collapsed: path!==""  // root açık, alt klasörler kapalı başlar
+  };
+  state.local.nodeByPath.set(path, node);
+  try{
+    for await(const[name,ch]of handle.entries()){
+      if(matchIgnored(name,ign))continue;
+      const cp=joinPath(path,name);
+      if(ch.kind==="directory"){
+        const child=await buildLocalNodeFull(ch,cp,ign);
+        node.children.set(name,child);
+      }else{
+        let size=null;
+        try{const f=await ch.getFile();size=f.size;}catch(e){}
+        const child={name,path:cp,isDir:false,handle:ch,size,children:new Map(),loaded:true,_collapsed:false};
+        node.children.set(name,child);
+        state.local.nodeByPath.set(cp,child);
+      }
+    }
+  }catch(e){
+    console.warn("Klasör okunamadı:",path,e);
+  }
+  return node;
+}
+
+async function loadLocalChildren(node){ // artık sadece refreshLocalTree için kullanılıyor
+  const ign=getIgnore(),nc=new Map();
+  try{
+    for await(const[name,handle]of node.handle.entries()){
+      if(matchIgnored(name,ign))continue;
+      const cp=joinPath(node.path,name),isDir=handle.kind==="directory";
+      let size=null;
+      if(!isDir){try{const f=await handle.getFile();size=f.size;}catch(e){}}
+      const ex=node.children.get(name);
+      const cn=(ex&&ex.isDir===isDir)?ex:{name,path:cp,isDir,children:new Map(),loaded:false,_collapsed:true};
+      cn.handle=handle;cn.size=size;nc.set(name,cn);state.local.nodeByPath.set(cp,cn);
+    }
+  }catch(e){console.warn("loadLocalChildren:",e);}
+  node.children=nc;node.loaded=true;
+}
+async function walkLocalHandle(dh,prefix,ign,out){
+  for await(const[name,handle]of dh.entries()){
+    if(matchIgnored(name,ign))continue;
+    const p=joinPath(prefix,name);
+    if(handle.kind==="directory")await walkLocalHandle(handle,p,ign,out);
+    else out.push({path:p,handle});
+  }
+}
+function collectLoadedFilePaths(node,out){if(!node.isDir){out.push(node.path);return;}for(const c of node.children.values())collectLoadedFilePaths(c,out);}
+function renderLocalTree(){
+  if(!state.local.tree)return;
+  const emptyMsg=$("localEmptyMsg");if(emptyMsg)emptyMsg.classList.add("hidden");
+  const wrap=$("localTreeWrap");wrap.innerHTML="";
+  const f=$("localSearch").value.trim().toLowerCase();
+  const frag=document.createDocumentFragment();
+  renderLocalNode(state.local.tree,frag,0,f);
+  wrap.appendChild(frag);updateLocalToolbar();
+}
+// Event delegation — closure sorununu önler
+$("localTreeWrap").addEventListener("click",(e)=>{
+  if(e.target.classList.contains("chk"))return;
+  const row=e.target.closest(".node-row[data-isdir='1']");
+  if(!row)return;
+  const node=state.local.nodeByPath.get(row.dataset.path);
+  if(!node)return;
+  node._collapsed=!node._collapsed;
+  renderLocalTree();
+});
+function renderLocalNode(node,parent,depth,f){
+  const entries=[...node.children.values()].sort((a,b)=>a.isDir!==b.isDir?(a.isDir?-1:1):a.name.localeCompare(b.name));
+  for(const child of entries){
+    if(!nodeMatchesFilter(child,f))continue;
+    const row=document.createElement("div");
+    row.className="node-row";
+    row.dataset.path=child.path;
+    if(child.isDir){row.dataset.isdir="1";row.style.cursor="pointer";}
+    for(let i=0;i<depth;i++){const g=document.createElement("span");g.className="guide";row.appendChild(g);}
+    const tw=document.createElement("span");
+    tw.className="twisty"+(child.isDir?"":" leaf");
+    tw.textContent=child.isDir?(child._collapsed?"▸":"▾"):"";
+    row.appendChild(tw);
+    const chk=document.createElement("input");chk.type="checkbox";chk.className="chk";
+    if(child.isDir){
+      const lf=[];collectLoadedFilePaths(child,lf);
+      chk.checked=lf.length>0&&lf.every(p=>state.local.selected.has(p));
+      chk.indeterminate=!chk.checked&&lf.some(p=>state.local.selected.has(p));
+      chk.addEventListener("change",(e)=>{
+        e.stopPropagation();
+        if(chk.checked)lf.forEach(p=>state.local.selected.add(p));
+        else lf.forEach(p=>state.local.selected.delete(p));
+        renderLocalTree();
+      });
+    }else{
+      chk.checked=state.local.selected.has(child.path);
+      chk.addEventListener("change",(e)=>{
+        e.stopPropagation();
+        if(chk.checked)state.local.selected.add(child.path);
+        else state.local.selected.delete(child.path);
+        renderLocalTree();
+      });
+    }
+    row.appendChild(chk);
+    const ico=document.createElement("span");ico.className="icon";ico.textContent=child.isDir?"📁":iconFor(child.name);row.appendChild(ico);
+    const nm=document.createElement("span");nm.className="name";nm.textContent=child.name;row.appendChild(nm);
+    if(!child.isDir){const sz=document.createElement("span");sz.className="size";sz.textContent=fmtSize(child.size);row.appendChild(sz);}
+    row.draggable=true;
+    row.addEventListener("dragstart",(e)=>{
+      const p=state.local.selected.has(child.path)&&state.local.selected.size>1?[...state.local.selected]:[child.path];
+      activeDrag={source:"local",paths:p};
+      e.dataTransfer.setData("text/x-ghfm-drag","local");
+      e.dataTransfer.effectAllowed="copy";
+      e.stopPropagation();
+    });
+    row.addEventListener("dragend",()=>{activeDrag=null;});
+    parent.appendChild(row);
+    if(child.isDir&&!child._collapsed){
+      renderLocalNode(child,parent,depth+1,f);
+    }
+  }
+}
+$("localSearch").addEventListener("input",renderLocalTree);
+function updateLocalToolbar(){
+  const n=state.local.selected.size;
+  $("localUploadSelBtn").textContent=`→ Ekle (${n})`;$("localUploadSelBtn").disabled=n===0;
+  const hL=!!state.local.rootHandle,hR=state.entries.length>0;
+  $("syncNewBtn").disabled=!hL||!hR;$("uploadAllBtn").disabled=!hL;$("deleteAllRepoBtn").disabled=!hR;
+  $("uploadSelBtn").disabled=n===0||!hL;
+  $("uploadSelCount").textContent=n>0?`(${n})`:"";
+}
+$("localUploadSelBtn").addEventListener("click",async()=>{
+  await stageLocalPaths([...state.local.selected]);state.local.selected.clear();renderLocalTree();
+});
+$("uploadSelBtn").addEventListener("click",async()=>{
+  if(!state.local.selected.size){toast("Sol panelde önce dosya seç.",true);return;}
+  $("uploadSelBtn").disabled=true;
+  const aico=$("uploadSelBtn").querySelector(".aico");aico.textContent="⏳";
+  try{
+    await stageLocalPaths([...state.local.selected]);
+    state.local.selected.clear();renderLocalTree();
+    toast(`Seçili dosyalar yüklemeye eklendi ✅`);
+  }finally{aico.textContent="☑️";updateLocalToolbar();}
+});
+
+/* ── STAGE LOCAL -> UPLOAD ── */
+async function stageLocalPaths(paths){
+  const tf=$("targetFolder").value.trim(),ign=getIgnore();let added=0;
+  for(const p of paths){
+    const node=state.local.nodeByPath.get(p);if(!node)continue;
+    if(node.isDir){
+      const files=[];await walkLocalHandle(node.handle,node.path,ign,files);
+      for(const f of files){const file=await f.handle.getFile();state.uploads.set(joinPath(tf,f.path),{file,size:file.size});added++;}
+    }else{const file=await node.handle.getFile();state.uploads.set(joinPath(tf,node.path),{file,size:file.size});added++;}
+  }
+  if(added)toast(`${added} dosya yüklemeye eklendi.`);
+  renderRepoTree();
+}
+
+/* ── SMART ACTIONS ── */
+$("syncNewBtn").addEventListener("click",async()=>{
+  if(!state.local.rootHandle){toast("Önce sol panelden bir klasör seç.",true);return;}
+  $("syncNewBtn").disabled=true;
+  const aico=$("syncNewBtn").querySelector(".aico");aico.textContent="⏳";
+  $("syncResultMsg").classList.remove("show");
+  try{
+    const tf=$("targetFolder").value.trim(),ign=getIgnore();
+    const localFiles=[];await walkLocalHandle(state.local.rootHandle,"",ign,localFiles);
+    const repoMap=new Map();state.entries.forEach(e=>{if(e.type==="blob")repoMap.set(e.path,e.size);});
+    let nc=0,uc=0,sk=0;
+    for(const{path,handle}of localFiles){
+      const rp=joinPath(tf,path),file=await handle.getFile();
+      if(!repoMap.has(rp)){state.uploads.set(rp,{file,size:file.size});nc++;}
+      else if(file.size!==repoMap.get(rp)){state.uploads.set(rp,{file,size:file.size});uc++;}
+      else sk++;
+    }
+    const msg=`${nc} yeni + ${uc} değişmiş eklendi — ${sk} dosya aynı, atlandı.`;
+    $("syncResultMsg").textContent=msg;$("syncResultMsg").classList.add("show");
+    if(nc+uc>0)toast(`Sync: ${msg}`);else toast("Her şey güncel, eklenecek dosya yok.");
+    renderRepoTree();
+  }catch(e){toast("Sync hatası: "+e.message,true);}
+  finally{aico.textContent="🔄";$("syncNewBtn").disabled=false;updateLocalToolbar();}
+});
+
+$("uploadAllBtn").addEventListener("click",async()=>{
+  if(!state.local.rootHandle){toast("Önce sol panelden bir klasör seç.",true);return;}
+  $("uploadAllBtn").disabled=true;
+  const aico=$("uploadAllBtn").querySelector(".aico");aico.textContent="⏳";
+  try{
+    const ign=getIgnore(),tf=$("targetFolder").value.trim(),lf=[];
+    await walkLocalHandle(state.local.rootHandle,"",ign,lf);
+    for(const{path,handle}of lf){const file=await handle.getFile();state.uploads.set(joinPath(tf,path),{file,size:file.size});}
+    toast(`${lf.length} dosya yüklemeye eklendi.`);
+    $("syncResultMsg").classList.remove("show");renderRepoTree();
+  }catch(e){toast("Hata: "+e.message,true);}
+  finally{aico.textContent="⬆";$("uploadAllBtn").disabled=false;updateLocalToolbar();}
+});
+
+$("deleteAllRepoBtn").addEventListener("click",()=>{
+  if(state.entries.length===0){toast("Repoda dosya yok.",true);return;}
+  if(!confirm(`Repodaki TÜM ${state.entries.length} dosya silinmek üzere işaretlenecek.\nCommit gönderilmeden hiçbir şey silinmez. Devam?`))return;
+  state.entries.forEach(e=>{if(e.type==="blob")state.selectedDelete.add(e.path);});
+  $("syncResultMsg").textContent=`${state.selectedDelete.size} dosya silme için işaretlendi.`;
+  $("syncResultMsg").classList.add("show");
+  renderRepoTree();
+  $("commitBtn").focus({preventScroll:true});
+  toast(`${state.selectedDelete.size} dosya işaretlendi.`);
+});
+
+/* ── DROP TARGETS ── */
+const rTW=$("repoTreeWrap");
+rTW.addEventListener("dragover",e=>{e.preventDefault();rTW.classList.add("drag-over-pane");});
+rTW.addEventListener("dragleave",()=>rTW.classList.remove("drag-over-pane"));
+rTW.addEventListener("drop",async(e)=>{
+  e.preventDefault();rTW.classList.remove("drag-over-pane");
+  if(activeDrag&&activeDrag.source==="local"){const p=activeDrag.paths;activeDrag=null;await stageLocalPaths(p);return;}
+  activeDrag=null;
+  const items=e.dataTransfer.items,files=[],entries=[];
+  if(items){for(let i=0;i<items.length;i++){const en=items[i].webkitGetAsEntry?items[i].webkitGetAsEntry():null;if(en)entries.push(en);}}
+  if(entries.length){for(const en of entries)await walkOsEntry(en,"",files);}
+  else{for(const f of e.dataTransfer.files)files.push({file:f,relPath:f.name});}
+  addOsFiles(files);
+});
+const lTW=$("localTreeWrap");
+lTW.addEventListener("dragover",e=>{if(activeDrag&&activeDrag.source==="repo"){e.preventDefault();lTW.classList.add("drag-over-pane");}});
+lTW.addEventListener("dragleave",()=>lTW.classList.remove("drag-over-pane"));
+lTW.addEventListener("drop",async(e)=>{
+  e.preventDefault();lTW.classList.remove("drag-over-pane");
+  if(!activeDrag||activeDrag.source!=="repo"){activeDrag=null;return;}
+  const p=activeDrag.paths;activeDrag=null;
+  if(!state.local.rootHandle){toast("Önce sol panelden bir klasör seç.",true);return;}
+  await downloadRepoPaths(p);
+});
+
+$("osPickBtn").addEventListener("click",()=>$("fileInput").click());
+$("fileInput").addEventListener("change",(e)=>{
+  addOsFiles([...(e.target.files)].map(f=>({file:f,relPath:f.name})));e.target.value="";
+});
+function walkOsEntry(entry,prefix,out){
+  return new Promise(resolve=>{
+    if(entry.isFile){entry.file(file=>{out.push({file,relPath:joinPath(prefix,entry.name)});resolve();},()=>resolve());}
+    else if(entry.isDirectory){
+      const r=entry.createReader(),all=[];
+      (function rb(){r.readEntries(async batch=>{
+        if(!batch.length){for(const c of all)await walkOsEntry(c,joinPath(prefix,entry.name),out);resolve();}
+        else{all.push(...batch);rb();}
+      },()=>resolve());})();
+    }else resolve();
+  });
+}
+function addOsFiles(files){
+  const ign=getIgnore(),tf=$("targetFolder").value.trim();let a=0,s=0;
+  for(const{file,relPath}of files){
+    if(relPath.split("/").some(seg=>matchIgnored(seg,ign))){s++;continue;}
+    state.uploads.set(joinPath(tf,relPath),{file,size:file.size});a++;
+  }
+  if(a)toast(`${a} dosya eklendi.`+(s?` (${s} atlandı)`:""));else if(s)toast(`${s} dosya yok sayıldı.`,true);
+  renderRepoTree();
+}
+
+/* ── DOWNLOAD ── */
+async function downloadRepoPaths(paths){
+  if(!state.local.rootHandle){toast("Önce sol panelden bir klasör seç.",true);return;}
+  const fileSet=new Map();
+  for(const p of paths){
+    const d=state.entries.find(e=>e.path===p&&e.type==="blob");
+    if(d){fileSet.set(p,d.sha);continue;}
+    state.entries.filter(e=>e.type==="blob"&&e.path.startsWith(p+"/")).forEach(e=>fileSet.set(e.path,e.sha));
+  }
+  if(!fileSet.size){toast("İndirilecek dosya yok.",true);return;}
+  toast(`${fileSet.size} dosya indiriliyor…`);clearLog();
+  let done=0;
+  try{
+    await pooledMap([...fileSet.entries()],4,async([path,sha])=>{
+      const blob=await gh(`/repos/${state.owner}/${state.repo}/git/blobs/${sha}`);
+      const buf=b642ab((blob.content||"").replace(/\n/g,""));
+      await writeLocalFile(path,buf);done++;logLine(`✓ indirildi: ${path}`,"ok");
+    });
+    toast(`${done} dosya bilgisayarına indirildi ✅`);await refreshLocalTree();
+  }catch(e){logLine("HATA: "+e.message,"err");toast("İndirme hatası: "+e.message,true);}
+}
+async function writeLocalFile(relPath,buf){
+  const parts=relPath.split("/");let dh=state.local.rootHandle;
+  for(let i=0;i<parts.length-1;i++)dh=await dh.getDirectoryHandle(parts[i],{create:true});
+  const fh=await dh.getFileHandle(parts[parts.length-1],{create:true});
+  const w=await fh.createWritable();await w.write(buf);await w.close();
+}
+async function refreshLocalTree(){
+  if(!state.local.tree)return;
+  await refreshNode(state.local.tree);renderLocalTree();
+}
+async function refreshNode(node){
+  if(node.isDir&&node.loaded){
+    const pc=new Map();for(const[k,c]of node.children)pc.set(k,c._collapsed);
+    await loadLocalChildren(node);
+    for(const[k,c]of node.children)if(pc.has(k))c._collapsed=pc.get(k);
+    for(const c of node.children.values())await refreshNode(c);
+  }
+}
+
+/* ── STAGE ── */
+function updateStageSummary(){
+  const d=state.selectedDelete.size,a=state.uploads.size,t=d+a;
+  $("delCount").textContent=d;$("addCount").textContent=a;$("stageCount").textContent=t;
+  $("commitBtn").disabled=t===0||state.busy;
+  if(!$("commitMsg").value&&t>0)$("commitMsg").value=`Toplu güncelleme: ${d} silindi, ${a} eklendi/güncellendi`;
+}
+$("clearStageBtn").addEventListener("click",()=>{
+  state.selectedDelete.clear();state.uploads.clear();$("commitMsg").value="";clearLog();
+  $("syncResultMsg").classList.remove("show");renderRepoTree();updateStageSummary();
+});
+
+/* ── COMMIT ── */
+$("commitBtn").addEventListener("click",runCommit);
+async function runCommit(){
+  if(state.busy)return;
+  state.busy=true;$("commitBtn").disabled=true;clearLog();
+  $("progressBar").classList.add("show");$("progressFill").style.width="0%";
+  $("commitStatus").textContent="Hazırlanıyor…";
+  try{
+    const del=state.selectedDelete,up=[...state.uploads.entries()];
+    logLine(`Başlangıç: ${del.size} silinecek, ${up.length} yüklenecek.`,"info");
+
+    // Git Data API (blobs/trees/commits), hiç commit'i olmayan tamamen boş bir
+    // repoda çalışmıyor — blob oluşturma dahil her şey 409 "Git Repository is empty."
+    // döndürüyor. Bu yüzden önce Contents API ile (bu, boş repoda da çalışan
+    // farklı bir uç nokta) placeholder bir dosya commit'leyip repoyu "boş"
+    // olmaktan çıkarıyoruz, sonra normal Git Data API akışına geçiyoruz.
+    try{
+      await gh(`/repos/${state.owner}/${state.repo}/git/ref/heads/${encodeURIComponent(state.branch)}`);
+    }catch(e){
+      if(/404|409/.test(e.message)){
+        logLine("Repo tamamen boş — Contents API ile ilk commit oluşturuluyor…","info");
+        await gh(`/repos/${state.owner}/${state.repo}/contents/.gitkeep`,{
+          method:"PUT",
+          body:JSON.stringify({message:"İlk commit",content:"",branch:state.branch})
+        });
+        logLine("✓ İlk commit oluşturuldu, devam ediliyor…","ok");
+      }else{
+        throw e;
+      }
+    }
+
+    let done=0;
+    const blobs=await pooledMap(up,4,async([path,info])=>{
+      const b64=ab2b64(await info.file.arrayBuffer());
+      const blob=await gh(`/repos/${state.owner}/${state.repo}/git/blobs`,{method:"POST",body:JSON.stringify({content:b64,encoding:"base64"})});
+      done++;
+      $("progressFill").style.width=Math.round(done/Math.max(up.length,1)*70)+"%";
+      $("commitStatus").textContent=`Yükleniyor… (${done}/${up.length})`;
+      logLine(`✓ ${path} (${fmtSize(info.size)})`,"ok");
+      return{path,sha:blob.sha};
+    });
+    const bm=new Map(blobs.map(b=>[b.path,b.sha]));
+    let staleCount=0;
+    const keptExisting=state.entries.filter(e=>!del.has(e.path)&&!bm.has(e.path));
+    if(keptExisting.length>0){
+      logLine(`ℹ Repo'daki şu ${keptExisting.length} dosya yeni yüklemede yok, olduğu gibi korunuyor:`,"info");
+      keptExisting.forEach(e=>logLine(`   • ${e.path} (sha:${(e.sha||"YOK").slice(0,7)})`,"info"));
+    }
+    let newEntries=keptExisting
+      .filter(e=>{
+        // Geçersiz/boş sha'lı kayıtlar (eski önbellekten kalma bozuk veri)
+        // tree oluşturmayı 404 ile düşürüyor — bunları atla ve uyar.
+        if(!e.sha||typeof e.sha!=="string"||e.sha.length<7){staleCount++;return false;}
+        return true;
+      })
+      .map(e=>({path:e.path,mode:e.mode||"100644",type:e.type||"blob",sha:e.sha}));
+    if(staleCount>0){
+      logLine(`⚠ ${staleCount} eski/geçersiz kayıt atlandı (önbellek bayattı olabilir — Yenile'ye basıp tekrar deneyebilirsin).`,"info");
+    }
+    for(const[path,sha]of bm.entries())newEntries.push({path,mode:"100644",type:"blob",sha});
+
+    // GitHub boş tree kabul etmiyor — tüm dosyalar siliniyorsa .gitkeep ekle
+    if(newEntries.length===0){
+      logLine("Boş tree oluşturulamaz — .gitkeep ekleniyor…","info");
+      const emptyBlob=await gh(`/repos/${state.owner}/${state.repo}/git/blobs`,{method:"POST",body:JSON.stringify({content:"",encoding:"utf-8"})});
+      newEntries=[{path:".gitkeep",mode:"100644",type:"blob",sha:emptyBlob.sha}];
+      logLine("✓ .gitkeep eklendi (repo boş kalamaz)","ok");
+    }
+    logLine(`Tree oluşturuluyor: ${newEntries.length} dosya…`,"info");
+    newEntries.forEach(e=>logLine(`   → ${JSON.stringify(e.path)} (${e.type}, sha:${(e.sha||"YOK").slice(0,7)})`,"info"));
+    const treeReqBody=JSON.stringify({tree:newEntries});
+    logLine(`TREE_REQUEST_BODY_JSON: ${treeReqBody}`,"info");
+    $("commitStatus").textContent="Tree oluşturuluyor…";$("progressFill").style.width="80%";
+    const tree=await ghRetry(`/repos/${state.owner}/${state.repo}/git/trees`,{method:"POST",body:treeReqBody});
+    logLine(`✓ tree: ${tree.sha}`,"ok");
+    const msg=$("commitMsg").value.trim()||"Toplu güncelleme";
+    $("commitStatus").textContent="Commit oluşturuluyor…";$("progressFill").style.width="90%";
+
+    // Branch ref'ini taze çek — araya başka işlem girdiyse "not a fast forward" önlenir.
+    // (Boş repo durumu yukarıda Contents API ile zaten çözüldü, ref artık var olmalı.)
+    logLine("Branch ref yenileniyor…","info");
+    const freshRef=await gh(`/repos/${state.owner}/${state.repo}/git/ref/heads/${encodeURIComponent(state.branch)}`);
+    state.baseCommitSha=freshRef.object.sha;
+
+    const commit=await ghRetry(`/repos/${state.owner}/${state.repo}/git/commits`,{method:"POST",body:JSON.stringify({message:msg,tree:tree.sha,parents:[state.baseCommitSha]})});
+    logLine(`✓ commit: ${commit.sha}`,"ok");
+    // force:true — bu araç "mevcut hali benim gönderdiğimle değiştir" mantığıyla çalışıyor
+    // (diff/merge değil, tam tree senkronizasyonu). Bu yüzden ara sırada başka bir yerden
+    // (örn. GitHub web arayüzü, başka bir cihaz) commit atılmışsa fast-forward kontrolü
+    // engelleyebiliyordu; force:true bunu bypass edip her zaman senin gönderdiğin sürümü yazıyor.
+    await gh(`/repos/${state.owner}/${state.repo}/git/refs/heads/${encodeURIComponent(state.branch)}`,{method:"PATCH",body:JSON.stringify({sha:commit.sha,force:true})});
+    $("progressFill").style.width="100%";logLine(`✓ ${state.branch} güncellendi.`,"ok");
+    $("commitStatus").innerHTML=`✅ Tamamlandı — <a href="https://github.com/${state.owner}/${state.repo}/commit/${commit.sha}" target="_blank" style="color:var(--accent);">commit'i görüntüle</a>`;
+    state.selectedDelete.clear();state.uploads.clear();$("commitMsg").value="";
+    $("syncResultMsg").classList.remove("show");
+
+    // GitHub'a yazdıktan hemen sonra okumaya çalışmak (loadRepoTree) bazen
+    // eski/önbellekli veri döndürebiliyor (yazma-sonrası-okuma gecikmesi,
+    // özellikle force-push sonrası). Bu yüzden paneli önce zaten bildiğimiz
+    // kesin doğru veriyle (az önce GitHub'a gönderdiğimiz tree) anında
+    // güncelliyoruz; ağdan gelen tazeleme arka planda ayrıca deneniyor.
+    state.entries=newEntries.map(e=>({...e}));
+    renderRepoTree();
+
+    toast("Değişiklikler GitHub'a gönderildi ✅");
+    // Hemen ağdan yenilemek yerine birkaç saniye bekleyip arka planda sessizce
+    // doğruluyoruz — bu süre GitHub'ın yazma-sonrası-okuma gecikmesinin
+    // geçmesine yetiyor, panel bu arada zaten doğru veriyi gösteriyor.
+    setTimeout(()=>{ if(!state.busy) loadRepoTree(); },4000);
+  }catch(e){
+    logLine("HATA: "+e.message,"err");$("commitStatus").textContent="Hata oluştu, log'a bakın.";
+    toast("Commit başarısız: "+e.message,true);
+  }finally{state.busy=false;updateStageSummary();}
+}
+
+/* ── GLOBAL DRAG OVERLAY ── */
+const overlay=$("dragOverlay");
+["dragenter","dragover"].forEach(ev=>window.addEventListener(ev,e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();overlay.classList.add("show");}}));
+window.addEventListener("dragleave",e=>{if(e.clientX<=0||e.clientY<=0||e.clientX>=window.innerWidth||e.clientY>=window.innerHeight)overlay.classList.remove("show");});
+window.addEventListener("drop",()=>overlay.classList.remove("show"));
+
+/* ── INIT ── */
+loadSaved();
+})();
+</script>
+</body>
+</html>
